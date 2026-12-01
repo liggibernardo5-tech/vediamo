@@ -16,11 +16,35 @@ jobs:
       - name: Configura MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Compila DPLHook (Win32 Release)
+      - name: Compila DPLHook
         run: |
           $sln = Get-ChildItem -Filter *.sln -Recurse | Select-Object -First 1
           if (-not $sln) { throw "File .sln non trovato nel repository" }
-          msbuild $sln.FullName /p:Configuration=Release /p:Platform=Win32 /m
+
+          Write-Host "Soluzione trovata: $($sln.FullName)"
+          $content = Get-Content $sln.FullName -Raw
+          $configs = [regex]::Matches($content, '^\s*([^=\s]+)\|([^=\s=]+)\s*=\s*([^=\s]+)\|([^=\s=]+)', 'Multiline') |
+                     ForEach-Object { "$($_.Groups[1].Value)|$($_.Groups[2].Value)" } |
+                     Select-Object -Unique
+
+          Write-Host "Configurazioni trovate nel .sln:"
+          $configs | ForEach-Object { Write-Host "  - $_" }
+
+          $target = $configs | Where-Object { $_ -match '^Release\|' } | Select-Object -First 1
+          if (-not $target) {
+            $target = $configs | Select-Object -First 1
+          }
+
+          if ($target) {
+            $parts = $target -split '\|'
+            $cfg = $parts[0]
+            $plt = $parts[1]
+            Write-Host "Compilo con Configuration=$cfg e Platform=$plt"
+            msbuild $sln.FullName "/p:Configuration=$cfg" "/p:Platform=$plt" /m
+          } else {
+            Write-Host "Nessuna configurazione esplicita rilevata, avvio MSBuild predefinito"
+            msbuild $sln.FullName /m
+          }
 
       - name: Raccogli DPLHook.asi
         run: |
