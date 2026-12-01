@@ -1,0 +1,35 @@
+name: Build DPLHook.asi
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout sorgenti
+        uses: actions/checkout@v4
+
+      - name: Configura MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Compila DPLHook (Win32 Release)
+        run: |
+          $sln = Get-ChildItem -Filter *.sln -Recurse | Select-Object -First 1
+          if (-not $sln) { throw "File .sln non trovato nel repository" }
+          msbuild $sln.FullName /p:Configuration=Release /p:Platform=Win32 /m
+
+      - name: Raccogli DPLHook.asi
+        run: |
+          New-Item -ItemType Directory -Force -Path output
+          Get-ChildItem -Filter *.asi -Recurse | Copy-Item -Destination output\
+
+      - name: Carica Artifact DPLHook.asi
+        uses: actions/upload-artifact@v4
+        with:
+          name: DPLHook-asi
+          path: output/*.asi
+          if-no-files-found: error
